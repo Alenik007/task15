@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Мультиагентные дебаты — AutoGen</title>
+    <style>
+        :root {
+            --bg: #0f1117;
+            --bg-card: #1a1d27;
+            --bg-sidebar: #141620;
+            --bg-input: #232636;
+            --border: #2a2d3e;
+            --text: #e4e4e7;
+            --text-muted: #8b8fa3;
+            --accent: #6366f1;
+            --accent-hover: #818cf8;
+            --green: #4CAF50;
+            --red: #F44336;
+            --blue: #2196F3;
+            --purple: #9C27B0;
+            --gray: #607D8B;
+            --radius: 12px;
+            --radius-sm: 8px;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-layout {
+            display: grid;
+            grid-template-columns: 380px 1fr;
+            height: 100vh;
+        }
+
+        /* ============ SIDEBAR ============ */
+        .sidebar {
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+
+        .sidebar-header {
+            padding: 24px 24px 16px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .sidebar-header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 4px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .sidebar-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+
+        .sidebar-body {
+            padding: 20px 24px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            gap: 18px;
+        }
+
+        .form-group {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+
+        .form-group label {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .form-group textarea,
+        .form-group input,
+        .form-group select {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 14px;
+            font-size: 14px;
+            color: var(--text);
+            font-family: inherit;
+            transition: border-color 0.2s;
+        }
+
+        .form-group textarea:focus,
+        .form-group input:focus,
+        .form-group select:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .form-group textarea {
+            resize: vertical;
+            min-height: 80px;
+        }
+
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .checkbox-group {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 0;
+        }
+
+        .checkbox-group input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        .checkbox-group label {
+            font-size: 14px;
+            color: var(--text);
+            cursor: pointer;
+            text-transform: none;
+            letter-spacing: 0;
+            font-weight: 500;
+        }
+
+        .btn-primary {
+            background: var(--accent);
+            color: white;
+            border: none;
+            border-radius: var(--radius-sm);
+            padding: 14px 20px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: background 0.2s, transform 0.1s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+        }
+
+        .btn-primary:active:not(:disabled) {
+            transform: scale(0.98);
+        }
+
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-secondary {
+            background: transparent;
+            color: var(--text-muted);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 10px 16px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .btn-secondary:hover {
+            border-color: var(--accent);
+            color: var(--text);
+        }
+
+        /* Participants Preview */
+        .participants-preview {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            padding: 12px;
+            background: var(--bg-card);
+            border-radius: var(--radius-sm);
+            border: 1px solid var(--border);
+        }
+
+        .participant-chip {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 6px 0;
+        }
+
+        .participant-avatar {
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 16px;
+            flex-shrink: 0;
+        }
+
+        .participant-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .participant-name {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .participant-role {
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        /* ============ MAIN CONTENT ============ */
+        .main-content {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .main-header {
+            padding: 16px 32px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-sidebar);
+        }
+
+        .main-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .badge {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: 20px;
+            padding: 4px 12px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .badge.active {
+            background: rgba(99, 102, 241, 0.15);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .chat-area {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 32px;
+            scroll-behavior: smooth;
+        }
+
+        /* Welcome screen */
+        .welcome-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            gap: 16px;
+        }
+
+        .welcome-icon {
+            font-size: 64px;
+            margin-bottom: 8px;
+        }
+
+        .welcome-screen h2 {
+            font-size: 24px;
+            font-weight: 700;
+        }
+
+        .welcome-screen p {
+            color: var(--text-muted);
+            font-size: 15px;
+            max-width: 500px;
+            line-height: 1.6;
+        }
+
+        /* Loading */
+        .loading-screen {
+            display: none;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            text-align: center;
+            gap: 24px;
+        }
+
+        .loading-screen.active {
+            display: flex;
+        }
+
+        .spinner {
+            width: 48px;
+            height: 48px;
+            border: 4px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            font-size: 16px;
+            color: var(--text-muted);
+        }
+
+        .loading-subtext {
+            font-size: 13px;
+            color: var(--text-muted);
+            opacity: 0.7;
+        }
+
+        /* Debate Results */
+        .debate-results {
+            display: none;
+        }
+
+        .debate-results.active {
+            display: block;
+        }
+
+        .round-section {
+            margin-bottom: 32px;
+        }
+
+        .round-header {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            margin-bottom: 16px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .round-number {
+            background: var(--accent);
+            color: white;
+            width: 32px;
+            height: 32px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 14px;
+            font-weight: 700;
+            flex-shrink: 0;
+        }
+
+        .round-title {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        /* Chat messages */
+        .message {
+            display: flex;
+            gap: 14px;
+            margin-bottom: 20px;
+            animation: fadeIn 0.3s ease-out;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(8px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .message-avatar {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+            flex-shrink: 0;
+            border: 2px solid;
+        }
+
+        .message-body {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .message-header {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            margin-bottom: 6px;
+        }
+
+        .message-name {
+            font-weight: 700;
+            font-size: 15px;
+        }
+
+        .message-role {
+            font-size: 12px;
+            color: var(--text-muted);
+            padding: 2px 8px;
+            background: var(--bg-input);
+            border-radius: 4px;
+        }
+
+        .message-content {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            padding: 14px 18px;
+            font-size: 14px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-wrap: break-word;
+        }
+
+        .message-content strong {
+            color: var(--accent);
+        }
+
+        /* Moderator conclusion styling */
+        .message.moderator-final .message-content {
+            border-color: var(--purple);
+            background: rgba(156, 39, 176, 0.08);
+        }
+
+        /* Summary panel */
+        .summary-panel {
+            margin-top: 32px;
+            padding: 24px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent);
+            border-radius: var(--radius);
+        }
+
+        .summary-panel h3 {
+            font-size: 18px;
+            font-weight: 700;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+
+        .stat-card {
+            background: var(--bg-input);
+            border-radius: var(--radius-sm);
+            padding: 12px 16px;
+        }
+
+        .stat-card .stat-label {
+            font-size: 12px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .stat-card .stat-value {
+            font-size: 20px;
+            font-weight: 700;
+            margin-top: 4px;
+        }
+
+        .moderator-conclusion {
+            margin-top: 16px;
+            padding: 16px;
+            background: rgba(156, 39, 176, 0.08);
+            border: 1px solid rgba(156, 39, 176, 0.3);
+            border-radius: var(--radius-sm);
+            white-space: pre-wrap;
+            line-height: 1.7;
+            font-size: 14px;
+        }
+
+        .moderator-conclusion h4 {
+            font-size: 14px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            color: var(--purple);
+        }
+
+        /* Error state */
+        .error-banner {
+            display: none;
+            padding: 16px 20px;
+            background: rgba(244, 67, 54, 0.1);
+            border: 1px solid rgba(244, 67, 54, 0.3);
+            border-radius: var(--radius-sm);
+            color: var(--red);
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+
+        .error-banner.active {
+            display: block;
+        }
+
+        /* Scrollbar */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: var(--text-muted);
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            .app-layout {
+                grid-template-columns: 1fr;
+                grid-template-rows: auto 1fr;
+            }
+
+            .sidebar {
+                max-height: 50vh;
+                border-right: none;
+                border-bottom: 1px solid var(--border);
+            }
+
+            .chat-area {
+                padding: 16px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <!-- ============ SIDEBAR ============ -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h1>⚡ Мультиагентные дебаты</h1>
+                <p>AutoGen GroupChat — структурированная дискуссия ИИ-агентов</p>
+            </div>
+
+            <div class="sidebar-body">
+                <div class="form-group">
+                    <label>Тема дебатов</label>
+                    <textarea id="topic" placeholder="Введите тему для дискуссии...">Заменит ли ИИ программистов в ближайшие 10 лет?</textarea>
+                </div>
+
+                <div class="form-group">
+                    <label>Температура</label>
+                    <input type="number" id="temperature" value="0.7" min="0" max="2" step="0.1">
+                </div>
+
+                <div class="form-group">
+                    <label>Модель</label>
+                    <select id="model">
+                        <option value="gpt-4o-mini" selected>gpt-4o-mini</option>
+                        <option value="gpt-4o">gpt-4o</option>
+                        <option value="gpt-4-turbo">gpt-4-turbo</option>
+                        <option value="gpt-3.5-turbo">gpt-3.5-turbo</option>
+                    </select>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="with_moderator" checked>
+                    <label for="with_moderator">Включить модератора (Елена)</label>
+                </div>
+
+                <div class="checkbox-group">
+                    <input type="checkbox" id="dry_run" checked>
+                    <label for="dry_run">Демо-режим (без LLM)</label>
+                </div>
+
+                <button class="btn-primary" id="btn-start" onclick="startDebate()">
+                    <span id="btn-text">▶ Начать дебаты</span>
+                </button>
+
+                <div class="form-group">
+                    <label>Участники</label>
+                    <div class="participants-preview" id="participants-list"></div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- ============ MAIN CONTENT ============ -->
+        <main class="main-content">
+            <div class="main-header">
+                <h2 id="main-title">GroupChat — Дебаты</h2>
+                <div>
+                    <span class="badge" id="badge-mode">Ожидание</span>
+                    <span class="badge" id="badge-messages">0 сообщений</span>
+                </div>
+            </div>
+
+            <div class="chat-area" id="chat-area">
+                <!-- Welcome -->
+                <div class="welcome-screen" id="welcome-screen">
+                    <div class="welcome-icon">💬</div>
+                    <h2>Добро пожаловать</h2>
+                    <p>Задайте тему дебатов в панели слева и нажмите «Начать дебаты». Агенты проведут структурированную дискуссию с раундами, контраргументами и заключением модератора.</p>
+                </div>
+
+                <!-- Loading -->
+                <div class="loading-screen" id="loading-screen">
+                    <div class="spinner"></div>
+                    <div class="loading-text">Дебаты идут...</div>
+                    <div class="loading-subtext" id="loading-detail">Агенты обмениваются аргументами</div>
+                </div>
+
+                <!-- Error -->
+                <div class="error-banner" id="error-banner"></div>
+
+                <!-- Results -->
+                <div class="debate-results" id="debate-results"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        const PROFILES = {
+            "Optimist": { human_name: "Алексей", role: "Техно-оптимист", avatar: "🚀", color: "#4CAF50" },
+            "Skeptic":  { human_name: "Марина",  role: "Скептик",         avatar: "🔍", color: "#F44336" },
+            "Analyst":  { human_name: "Дмитрий", role: "Финансовый аналитик", avatar: "📊", color: "#2196F3" },
+            "Moderator":{ human_name: "Елена",   role: "Модератор",       avatar: "⚖️", color: "#9C27B0" },
+            "User":     { human_name: "Система", role: "Ведущий",         avatar: "💬", color: "#607D8B" },
+        };
+
+        function renderParticipants() {
+            const withMod = document.getElementById("with_moderator").checked;
+            const agents = ["Optimist", "Skeptic", "Analyst"];
+            if (withMod) agents.push("Moderator");
+
+            const container = document.getElementById("participants-list");
+            container.innerHTML = agents.map(key => {
+                const p = PROFILES[key];
+                return `
+                    <div class="participant-chip">
+                        <div class="participant-avatar" style="background: ${p.color}22; border: 2px solid ${p.color}">${p.avatar}</div>
+                        <div class="participant-info">
+                            <span class="participant-name" style="color: ${p.color}">${p.human_name}</span>
+                            <span class="participant-role">${p.role}</span>
+                        </div>
+                    </div>
+                `;
+            }).join("");
+        }
+
+        document.getElementById("with_moderator").addEventListener("change", renderParticipants);
+        renderParticipants();
+
+        function escapeHtml(text) {
+            const div = document.createElement("div");
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function formatContent(text) {
+            // Simple markdown-like rendering
+            let html = escapeHtml(text);
+            // Bold
+            html = html.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>");
+            // Lists
+            html = html.replace(/^- (.+)$/gm, "• $1");
+            // Numbered lists
+            html = html.replace(/^(\d+)\) (.+)$/gm, "$1) $2");
+            return html;
+        }
+
+        function renderMessage(msg, isModeratorFinal = false) {
+            const profile = PROFILES[msg.agent_name] || PROFILES["User"];
+            const humanName = msg.human_name || profile.human_name;
+            const role = msg.role || profile.role;
+            const avatar = msg.avatar || profile.avatar;
+            const color = msg.color || profile.color;
+
+            const extraClass = isModeratorFinal ? " moderator-final" : "";
+
+            return `
+                <div class="message${extraClass}">
+                    <div class="message-avatar" style="background: ${color}15; border-color: ${color}; color: ${color}">
+                        ${avatar}
+                    </div>
+                    <div class="message-body">
+                        <div class="message-header">
+                            <span class="message-name" style="color: ${color}">${humanName}</span>
+                            <span class="message-role">${role}</span>
+                        </div>
+                        <div class="message-content">${formatContent(msg.content || "")}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function renderResults(data) {
+            const container = document.getElementById("debate-results");
+            let html = "";
+
+            // Render rounds
+            if (data.rounds && data.rounds.length > 0) {
+                data.rounds.forEach(round => {
+                    html += `
+                        <div class="round-section">
+                            <div class="round-header">
+                                <div class="round-number">${round.round_num}</div>
+                                <span class="round-title">Раунд ${round.round_num}</span>
+                            </div>
+                    `;
+
+                    round.messages.forEach(msg => {
+                        const isModFinal = msg.agent_name === "Moderator" &&
+                                           (msg.content || "").includes("DEBATE_END");
+                        html += renderMessage(msg, isModFinal);
+                    });
+
+                    html += `</div>`;
+                });
+            }
+
+            // Summary panel
+            const summary = data.summary || {};
+            const modFinal = summary.moderator_final || null;
+            const messageCount = (data.all_messages || []).filter(m => m.agent_name !== "User").length;
+
+            html += `
+                <div class="summary-panel">
+                    <h3>📋 Итоги дебатов</h3>
+                    <div class="summary-stats">
+                        <div class="stat-card">
+                            <div class="stat-label">Сообщений</div>
+                            <div class="stat-value">${messageCount}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Раундов</div>
+                            <div class="stat-value">${data.rounds ? data.rounds.length : 0}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Участников</div>
+                            <div class="stat-value">${(summary.participants || []).length}</div>
+                        </div>
+                        <div class="stat-card">
+                            <div class="stat-label">Режим</div>
+                            <div class="stat-value" style="font-size: 14px">${(data.meta || {}).mode || "—"}</div>
+                        </div>
+                    </div>
+            `;
+
+            if (modFinal) {
+                // Clean up DEBATE_END marker for display
+                const cleanConclusion = modFinal.replace(/DEBATE_END/g, "").trim();
+                html += `
+                    <div class="moderator-conclusion">
+                        <h4>⚖️ Заключение модератора (Елена)</h4>
+                        ${formatContent(cleanConclusion)}
+                    </div>
+                `;
+            }
+
+            html += `</div>`;
+
+            container.innerHTML = html;
+        }
+
+        async function startDebate() {
+            const btn = document.getElementById("btn-start");
+            const btnText = document.getElementById("btn-text");
+            const welcome = document.getElementById("welcome-screen");
+            const loading = document.getElementById("loading-screen");
+            const results = document.getElementById("debate-results");
+            const errorBanner = document.getElementById("error-banner");
+            const badgeMode = document.getElementById("badge-mode");
+            const badgeMsgs = document.getElementById("badge-messages");
+
+            // Get form values
+            const topic = document.getElementById("topic").value.trim();
+            if (!topic) {
+                alert("Укажите тему дебатов!");
+                return;
+            }
+
+            const rounds = 3;
+            const temperature = parseFloat(document.getElementById("temperature").value) || 0.7;
+            const model = document.getElementById("model").value;
+            const withModerator = document.getElementById("with_moderator").checked;
+            const dryRun = document.getElementById("dry_run").checked;
+
+            // UI state: loading
+            btn.disabled = true;
+            btnText.textContent = "⏳ Идут дебаты...";
+            welcome.style.display = "none";
+            loading.classList.add("active");
+            results.classList.remove("active");
+            errorBanner.classList.remove("active");
+            badgeMode.textContent = dryRun ? "Демо-режим" : `${model}`;
+            badgeMode.classList.add("active");
+            badgeMsgs.textContent = "...";
+
+            const detail = document.getElementById("loading-detail");
+            detail.textContent = dryRun
+                ? "Генерация оффлайн-лога..."
+                : `Агенты обсуждают тему через ${model}`;
+
+            try {
+                const response = await fetch("/api/debate", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        topic,
+                        rounds,
+                        with_moderator: withModerator,
+                        dry_run: dryRun,
+                        provider: "openai",
+                        model,
+                        temperature,
+                    }),
+                });
+
+                const data = await response.json();
+
+                if (!data.success) {
+                    throw new Error(data.error || "Неизвестная ошибка");
+                }
+
+                // Render results
+                loading.classList.remove("active");
+                results.classList.add("active");
+                renderResults(data);
+
+                const msgCount = (data.all_messages || []).filter(m => m.agent_name !== "User").length;
+                badgeMsgs.textContent = `${msgCount} сообщений`;
+
+                // Scroll to top
+                document.getElementById("chat-area").scrollTop = 0;
+
+            } catch (err) {
+                loading.classList.remove("active");
+                errorBanner.textContent = `Ошибка: ${err.message}`;
+                errorBanner.classList.add("active");
+                badgeMode.classList.remove("active");
+                badgeMode.textContent = "Ошибка";
+                badgeMsgs.textContent = "0 сообщений";
+            } finally {
+                btn.disabled = false;
+                btnText.textContent = "▶ Начать дебаты";
+            }
+        }
+    </script>
+</body>
+</html>
